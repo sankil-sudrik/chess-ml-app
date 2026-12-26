@@ -119,4 +119,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" out/* --title "Chess Predictor ${GITHUB_REF_NAME#v}" --notes-file RELEASE_NOTES.md
+          title="Chess Predictor ${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # The release was made on the website: add the files and notes to it.
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --title "$title" --notes-file RELEASE_NOTES.md
+          fi

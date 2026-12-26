@@ -51,7 +51,7 @@ cd windows && npx tauri build    # on Windows, needs Rust
 cd android && gradle assembleRelease   # needs the Android SDK and JDK 17
 ```
 
-To publish, raise `version` in `windows/tauri.conf.json` and push a tag such as `v1.0.1`. GitHub builds both apps, uses them on a real Windows machine and an Android emulator, and publishes the release.
+To publish, raise `version` in `windows/tauri.conf.json` and create a release on GitHub with a new tag such as `v1.0.1`. GitHub builds both apps, uses them on a real Windows machine and an Android emulator, and adds the files to the release.
 
 ## Third-party files
 
