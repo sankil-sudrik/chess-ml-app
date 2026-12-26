@@ -1,0 +1,4 @@
+{
+  "default": "elosight",
+  "models": ["elosight", "first-gru"]
+}

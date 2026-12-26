@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+// One version number for both apps.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../windows/tauri.conf.json')).version
+def numbers = appVersion.tokenize('.')*.toInteger()
+
+android {
+    namespace 'io.github.sankilsudrik.chesspredictor'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.sankilsudrik.chesspredictor'
+        minSdk 26
+        targetSdk 35
+        versionCode numbers[0] * 10000 + numbers[1] * 100 + numbers[2]
+        versionName appVersion
+    }
+    // The same web folder as the Windows app.
+    sourceSets { main { assets.srcDirs = ['../../web'] } }
+
+    signingConfigs {
+        release {
+            // Set by the release workflow. Without them the APK is left unsigned.
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'chess-predictor'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

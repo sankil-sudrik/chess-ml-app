@@ -1,0 +1,11 @@
+{
+  "name": "chess-ml-app",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\" && node tests/app.check.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "playwright": "^1.50.0"
+  }
+}

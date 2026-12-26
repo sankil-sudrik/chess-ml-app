@@ -1,0 +1,35 @@
+{
+  "accuracy": 0.6183,
+  "macro_f1": 0.4594934762421185,
+  "per_class_recall": [
+    0.7402851855883313,
+    0.05964368706429125,
+    0.5763495064062172
+  ],
+  "confusion_matrix": [
+    [
+      6801,
+      16,
+      2370
+    ],
+    [
+      751,
+      77,
+      463
+    ],
+    [
+      3974,
+      60,
+      5488
+    ]
+  ],
+  "val_loss": 0.8153797415733337,
+  "val_combined_loss": 3.291376356124878,
+  "val_nonfinite_batches": 0,
+  "gpu_mem_allocated_mb": 24.24951171875,
+  "gpu_mem_reserved_mb": 70.0,
+  "move_top1_accuracy": 6.827476038338658,
+  "move_top3_accuracy": 13.460063897763579,
+  "move_top5_accuracy": 17.782747603833865,
+  "move_valid_count": 19681
+}

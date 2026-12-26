@@ -1,1 +1,58 @@
-# chess-ml-app
+# Chess Predictor
+
+A chess board that guesses, after every move, **who will win** and **what the next move will be**, for players of any rating. It runs fully on your own device: no internet, no account.
+
+It is the app for the models trained in [chess-ml-prediction](https://github.com/sankil-sudrik/chess-ml-prediction).
+
+## Download
+
+Get the files from the [latest release](https://github.com/sankil-sudrik/chess-ml-app/releases/latest).
+
+| Device | File | How |
+| --- | --- | --- |
+| Windows 10 / 11 | `ChessPredictor-…-windows-portable.exe` | Double-click. Nothing is installed. |
+| Windows 10 / 11 | `ChessPredictor-…-windows-setup.exe` | Installs a Start menu entry. |
+| Android 8 or newer | `ChessPredictor-…-android.apk` | Open it on the phone and allow installing from this source. |
+
+Windows may say "unknown publisher" because the app is not signed with a paid certificate: choose *More info → Run anyway*.
+
+## Models inside
+
+| | Result right | Next move right |
+| --- | --- | --- |
+| **EloSight** (latest, used by default) | 63.7% | 46.6% |
+| **First model (GRU)** | 61.8% | 10.8% |
+
+Measured on the validation games of chess-ml-prediction. The model needs 8 half-moves of history before its first guess. Move chances are shared between legal moves only.
+
+Each model is a folder in [`web/models`](web/models) with its `checkpoint.pt`, `config.json`, `metrics.json` and `manifest.json`. More models can be added inside the app under **Models** with the same three files from training.
+
+The first model's `metrics.json` is unchanged from training. Its `move_top1/3/5_accuracy` values are correct moves per batch, not percentages, so the app shows the corrected 10.84%, stored in `manifest.json`.
+
+## How it works
+
+The first version of this app packed Python and PyTorch and was 523 MB. Now the network runs in the page itself:
+
+- `web/engine/checkpoint.js` reads PyTorch `.pt` files directly, without running anything inside them.
+- `web/engine/engine.js` and `kernels/kernels.c` (4 KB of WebAssembly) do the maths, in a background thread.
+- `web/engine/backend.js` holds the game, the models and the saved data.
+- `windows/` (Tauri) and `android/` (plain Java) are thin windows around the same `web/` folder.
+
+The answers equal PyTorch's to within 0.0001 on 60 test positions, for both models (`tests/engine.test.js`).
+
+Saved games go to `Documents\Chess Predictor` on Windows and `Download/Chess Predictor` on Android, as `.pgn` and `.json` with the predictions.
+
+## Build
+
+```bash
+npm ci
+npm test                         # engine and app checks
+cd windows && npx tauri build    # on Windows, needs Rust
+cd android && gradle assembleRelease   # needs the Android SDK and JDK 17
+```
+
+To publish, raise `version` in `windows/tauri.conf.json` and push a tag such as `v1.0.1`. GitHub builds both apps, uses them on a real Windows machine and an Android emulator, and publishes the release.
+
+## Third-party files
+
+See [`web/vendor/LICENSES.md`](web/vendor/LICENSES.md).

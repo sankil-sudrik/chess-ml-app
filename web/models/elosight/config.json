@@ -1,0 +1,22 @@
+{
+  "model": "SequenceOutcomeModel",
+  "epochs": 3,
+  "batch_size": 64,
+  "lr": 0.0001,
+  "weight_decay": 0.001,
+  "label_smoothing": 0.05,
+  "grad_clip": 1.0,
+  "window_len": 8,
+  "stride": 1,
+  "seed": 42,
+  "device": "cuda",
+  "cache_size": 2,
+  "num_workers": 2,
+  "multi_task_lambda": 0.5,
+  "spatial_branch": true,
+  "spatial_channels": 96,
+  "spatial_blocks": 6,
+  "precision": "fp16",
+  "best_val_loss": 1.9463502182006835,
+  "final_epoch": 3
+}

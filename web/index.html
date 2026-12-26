@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'">
+  <title>chess predictor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23FFFEF0'/%3E%3Ctext x='32' y='47' font-size='44' text-anchor='middle' fill='%231A1A1A'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="vendor/chessboard.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body class="storybook-ui">
+
+  <div class="paper-decor" aria-hidden="true">
+    <span class="decor-glyph glyph-knight">&#9822;</span>
+    <span class="decor-glyph glyph-queen">&#9819;</span>
+    <span class="decor-glyph glyph-rook">&#9820;</span>
+    <span class="decor-glyph glyph-pawn">&#9823;</span>
+    <span class="decor-glyph glyph-bishop">&#9821;</span>
+    <span class="decor-scribble scribble-one"></span>
+    <span class="decor-scribble scribble-two"></span>
+    <span class="decor-scribble scribble-three"></span>
+  </div>
+
+  <div id="connect-note" class="connect-note" role="status">loading</div>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <h1>chess predictor</h1>
+        <p class="brand-tagline">a pencil-and-paper chess oracle</p>
+      </div>
+
+      <div class="player-controls" aria-label="players and ratings">
+        <div class="player-control white-control">
+          <div class="field name-field">
+            <label for="white-name">white</label>
+            <input id="white-name" name="white_name" type="text" placeholder="White" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field elo-field">
+            <label for="white-elo">white elo</label>
+            <div class="elo-row">
+              <input id="white-elo" name="white_elo" type="range" min="400" max="3000" step="10" value="1500" aria-valuetext="1500">
+              <output id="white-elo-out" for="white-elo">1500</output>
+            </div>
+          </div>
+        </div>
+        <div class="player-control black-control">
+          <div class="field name-field">
+            <label for="black-name">black</label>
+            <input id="black-name" name="black_name" type="text" placeholder="Black" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field elo-field">
+            <label for="black-elo">black elo</label>
+            <div class="elo-row">
+              <input id="black-elo" name="black_elo" type="range" min="400" max="3000" step="10" value="1500" aria-valuetext="1500">
+              <output id="black-elo-out" for="black-elo">1500</output>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="turn-card card" id="turn-card" aria-live="polite">
+        <div class="card-inner turn-card-inner">
+          <span class="turn-dot" id="turn-dot" aria-hidden="true"></span>
+          <div>
+            <div id="turn-color" class="turn-color">white to move</div>
+            <div id="turn-move" class="turn-move">move 1</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="models-btn" class="button models-button" type="button" aria-haspopup="dialog">
+          <span class="models-button-label">Models</span>
+          <small id="active-model-label" class="active-model-label">no model</small>
+        </button>
+        <button id="help-btn" class="button round-button" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
+      </div>
+    </header>
+
+    <div class="mode-strip">
+      <span id="mode-label" class="mode-label">storybook mode</span>
+      <span aria-hidden="true">·</span>
+      <a id="mode-link" href="?ui=classic">open classic ui</a>
+      <span aria-hidden="true">·</span>
+      <span class="mode-note">runs on this device only</span>
+    </div>
+
+    <main class="layout">
+      <section class="left-col" aria-label="board and controls">
+        <div class="board-wrap">
+          <div class="board-stage" id="board-stage">
+            <div class="board-glow" aria-hidden="true"></div>
+            <div id="move-callout" class="move-callout" aria-hidden="true"></div>
+            <div id="board" aria-label="chess board"></div>
+            <div id="board-fx" class="board-fx" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p id="status-line" class="status-line" role="status" aria-live="polite"></p>
+
+        <div class="board-controls">
+          <button id="flip-btn" class="button" type="button">flip board</button>
+          <button id="undo-btn" class="button" type="button">undo</button>
+          <span class="board-hint">arrow keys move the focus ring · enter selects</span>
+        </div>
+      </section>
+
+      <section class="right-col" aria-label="predictions and game">
+        <article class="card" id="card-outcome" aria-labelledby="outcome-heading">
+          <div class="card-inner">
+            <div class="card-head">
+              <h2 id="outcome-heading">winning chances</h2>
+              <span class="card-stamp">model's guess</span>
+            </div>
+            <div id="outcome-body" class="outcome-body" aria-live="polite"></div>
+            <p class="card-foot">
+              <span>model estimate, not verified</span>
+              <span aria-hidden="true">·</span>
+              <span id="outcome-model-name">no model</span>
+            </p>
+          </div>
+        </article>
+
+        <article class="card" id="card-top-moves" aria-labelledby="top-moves-heading">
+          <div class="card-inner">
+            <div class="card-head">
+              <h2 id="top-moves-heading">top moves</h2>
+              <span class="card-stamp">click to play</span>
+            </div>
+            <div id="top-moves-body" class="top-moves-body" aria-live="polite"></div>
+          </div>
+        </article>
+
+        <article class="card" id="card-chart" aria-labelledby="chart-heading">
+          <div class="card-inner">
+            <div class="card-head">
+              <h2 id="chart-heading">chances over the game</h2>
+              <span class="card-stamp">one dot per move</span>
+            </div>
+            <div id="chart-body" class="chart-body"></div>
+          </div>
+        </article>
+
+        <article class="card" id="card-moves" aria-labelledby="moves-heading">
+          <div class="card-inner">
+            <div class="card-head">
+              <h2 id="moves-heading">moves</h2>
+              <span class="card-stamp">click a move to look back</span>
+            </div>
+            <div id="moves-body" class="moves-body"></div>
+            <p id="game-result" class="result-line">result: *</p>
+          </div>
+        </article>
+
+        <article class="card" id="card-controls" aria-labelledby="controls-heading">
+          <div class="card-inner">
+            <div class="card-head">
+              <h2 id="controls-heading">controls</h2>
+            </div>
+            <div class="control-grid">
+              <button id="undo-btn-controls" class="button" type="button">undo</button>
+              <button id="new-game-btn" class="button" type="button">new game</button>
+              <button id="save-game-btn" class="button" type="button">save game</button>
+              <button id="export-pgn-btn" class="button" type="button">export pgn</button>
+              <button id="flip-btn-controls" class="button" type="button">flip board</button>
+            </div>
+            <p id="save-note" class="save-note" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>all files are local. no internet is used.</span>
+      <span aria-hidden="true">·</span>
+      <span>predictions are estimates, not verified forecasts.</span>
+    </footer>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="aria-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Models drawer -->
+  <dialog id="models-drawer" class="drawer-dialog" aria-labelledby="models-heading">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h2 id="models-heading">models</h2>
+        <button id="close-models-btn" class="button icon-button" type="button" aria-label="close models">×</button>
+      </div>
+
+      <form id="upload-form" class="upload-form" enctype="multipart/form-data" novalidate>
+        <div class="field">
+          <label for="model-name">model name</label>
+          <input id="model-name" name="name" type="text" maxlength="60" required placeholder="my new model" autocomplete="off">
+        </div>
+        <div class="upload-files">
+          <div class="field">
+            <label for="model-checkpoint">checkpoint.pt (required)</label>
+            <input id="model-checkpoint" name="checkpoint" type="file" accept=".pt,.pth" required>
+          </div>
+          <div class="field">
+            <label for="model-config">config.json (required)</label>
+            <input id="model-config" name="config" type="file" accept=".json,application/json" required>
+          </div>
+          <div class="field">
+            <label for="model-metrics">metrics.json (optional)</label>
+            <input id="model-metrics" name="metrics" type="file" accept=".json,application/json">
+          </div>
+        </div>
+        <p class="small pencil upload-limit">the files stay on this device. every file is checked before the model is added.</p>
+        <div class="upload-actions">
+          <button id="upload-btn" class="button" type="submit">upload</button>
+        </div>
+      </form>
+
+      <div id="upload-progress" class="upload-progress" hidden>
+        <div class="upload-bar" id="upload-bar" role="progressbar" aria-label="upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="upload-bar-fill" class="upload-bar-fill"></div>
+        </div>
+        <span id="upload-percent" class="upload-percent">0%</span>
+      </div>
+
+      <div id="upload-result" class="upload-result" role="status" aria-live="polite" hidden></div>
+
+      <div id="models-list" class="models-list" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <!-- New game dialog -->
+  <dialog id="new-game-dialog" class="dialog" aria-labelledby="new-game-heading">
+    <div class="dialog-panel">
+      <h2 id="new-game-heading">new game</h2>
+      <p class="pencil">names left empty use the defaults. ratings feed the model.</p>
+      <div class="dialog-grid">
+        <div class="field">
+          <label for="new-white-name">white name</label>
+          <input id="new-white-name" type="text" maxlength="60" placeholder="White" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="new-black-name">black name</label>
+          <input id="new-black-name" type="text" maxlength="60" placeholder="Black" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="new-white-elo">white elo</label>
+          <div class="elo-row">
+            <input id="new-white-elo" type="range" min="400" max="3000" step="10" value="1500" aria-valuetext="1500">
+            <output id="new-white-elo-out" for="new-white-elo">1500</output>
+          </div>
+        </div>
+        <div class="field">
+          <label for="new-black-elo">black elo</label>
+          <div class="elo-row">
+            <input id="new-black-elo" type="range" min="400" max="3000" step="10" value="1500" aria-valuetext="1500">
+            <output id="new-black-elo-out" for="new-black-elo">1500</output>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="new-game-cancel" class="button" type="button">cancel</button>
+        <button id="new-game-start" class="button primary-button" type="button">start</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help dialog -->
+  <dialog id="help-dialog" class="dialog" aria-labelledby="help-heading">
+    <div class="dialog-panel help-panel">
+      <div class="drawer-head">
+        <h2 id="help-heading">keyboard</h2>
+        <button id="help-close" class="button icon-button" type="button" aria-label="close help">×</button>
+      </div>
+      <dl class="help-list">
+        <div class="help-row"><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>previous and next move</dd></div>
+        <div class="help-row"><dt><kbd>U</kbd></dt><dd>undo</dd></div>
+        <div class="help-row"><dt><kbd>N</kbd></dt><dd>new game</dd></div>
+        <div class="help-row"><dt><kbd>F</kbd></dt><dd>flip board</dd></div>
+        <div class="help-row"><dt><kbd>S</kbd></dt><dd>save game</dd></div>
+        <div class="help-row"><dt><kbd>?</kbd></dt><dd>this help</dd></div>
+        <div class="help-row"><dt><kbd>Esc</kbd></dt><dd>close popup or drawer</dd></div>
+      </dl>
+      <div class="help-board-note">
+        <p class="pencil">on the board: arrow keys move the focus ring. enter selects a piece, enter again moves it.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Discard later moves confirmation -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-heading">
+    <div class="dialog-panel">
+      <h2 id="confirm-heading">discard later moves?</h2>
+      <p id="confirm-text" class="pencil">playing now removes every move after this position.</p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="button" type="button">cancel</button>
+        <button id="confirm-ok" class="button primary-button" type="button">discard later moves</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Delete model confirmation -->
+  <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-heading">
+    <div class="dialog-panel">
+      <h2 id="delete-heading">delete model</h2>
+      <p id="delete-text" class="pencil">this cannot be undone.</p>
+      <div class="dialog-actions">
+        <button id="delete-cancel" class="button" type="button">cancel</button>
+        <button id="delete-confirm" class="button danger-button" type="button">delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Promotion chooser -->
+  <dialog id="promotion-dialog" class="dialog" aria-labelledby="promotion-heading">
+    <div class="dialog-panel promotion-panel">
+      <h2 id="promotion-heading">promote to</h2>
+      <div class="promotion-choices">
+        <button class="button promo-button" type="button" data-promo="q" aria-label="promote to queen"><img src="vendor/pieces/wQ.png" alt="" width="52" height="52"><span>queen</span></button>
+        <button class="button promo-button" type="button" data-promo="r" aria-label="promote to rook"><img src="vendor/pieces/wR.png" alt="" width="52" height="52"><span>rook</span></button>
+        <button class="button promo-button" type="button" data-promo="b" aria-label="promote to bishop"><img src="vendor/pieces/wB.png" alt="" width="52" height="52"><span>bishop</span></button>
+        <button class="button promo-button" type="button" data-promo="n" aria-label="promote to knight"><img src="vendor/pieces/wN.png" alt="" width="52" height="52"><span>knight</span></button>
+      </div>
+      <div class="dialog-actions">
+        <button id="promotion-cancel" class="button" type="button">cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="vendor/jquery.min.js"></script>
+  <script src="vendor/chessboard.js"></script>
+  <script src="vendor/chess.js"></script>
+  <script src="engine/backend.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

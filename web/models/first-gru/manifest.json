@@ -1,0 +1,27 @@
+{
+  "model_id": "first-gru",
+  "name": "First model (GRU)",
+  "uploaded_at": "2026-12-26T22:01:42Z",
+  "files": [
+    {
+      "field": "checkpoint",
+      "stored_name": "checkpoint.pt",
+      "bytes": 1507509,
+      "sha256": "ade99b84bd9fe60cc07cc0e1b518da8c96f97762f37c47dcffa778a0bd30f75f"
+    },
+    {
+      "field": "config",
+      "stored_name": "config.json",
+      "bytes": 377,
+      "sha256": "0ca347acdb32adc9de54f46fb6a0a6b510c25e186fd90c27cb6c5928ce9a241c"
+    },
+    {
+      "field": "metrics",
+      "stored_name": "metrics.json",
+      "bytes": 662,
+      "sha256": "2483a3f032b27d403097aba995672751f94a6ecb279bff8e6bc857de03faf5ae"
+    }
+  ],
+  "checkpoint_sha256": "ade99b84bd9fe60cc07cc0e1b518da8c96f97762f37c47dcffa778a0bd30f75f",
+  "move_top1_accuracy": 0.1084
+}

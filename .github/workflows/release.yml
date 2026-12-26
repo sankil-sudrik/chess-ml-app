@@ -1,0 +1,126 @@
+name: build
+
+# Every push is tested. A tag such as v1.0.0 also publishes a release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test "tests/*.test.js"
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: node tests/app.check.js
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            windows/target
+          key: windows-${{ hashFiles('windows/Cargo.lock') }}
+      - run: npm ci
+      - name: Build
+        shell: bash
+        working-directory: windows
+        run: |
+          rm -rf target/release/bundle
+          npx tauri build
+          version=$(node -p "require('./tauri.conf.json').version")
+          mkdir -p ../out
+          cp target/release/chess-predictor.exe "../out/ChessPredictor-$version-windows-portable.exe"
+          cp target/release/bundle/nsis/*-setup.exe "../out/ChessPredictor-$version-windows-setup.exe"
+          ls -l ../out
+      - name: Use the real app
+        shell: bash
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+          SHOT: windows.png
+        run: |
+          ./out/ChessPredictor-*-portable.exe &
+          node tests/windows.check.js
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-screenshot, path: windows.png, if-no-files-found: ignore }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: Build
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/key.jks"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::A release needs the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD."; exit 1
+          else
+            echo "No signing key: this APK is for testing only."
+            export KEYSTORE_PASSWORD=only-for-testing
+            keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias chess-predictor -keyalg RSA -keysize 2048 \
+              -validity 30 -dname "CN=Test" -storepass "$KEYSTORE_PASSWORD"
+          fi
+          (cd android && gradle --no-daemon assembleRelease)
+          rm "$KEYSTORE_FILE"
+          version=$(node -p "require('./windows/tauri.conf.json').version")
+          mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk "out/ChessPredictor-$version-android.apk"
+          ls -l out
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs out/*.apk
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Use the real app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash tests/android.check.sh out/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-screenshot, path: 'android*.png', if-no-files-found: ignore }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, pattern: '{windows,android}', merge-multiple: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" out/* --title "Chess Predictor ${GITHUB_REF_NAME#v}" --notes-file RELEASE_NOTES.md

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The page may only use the app's own save_text command.",
+  "windows": ["main"],
+  "permissions": []
+}

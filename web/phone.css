@@ -1,0 +1,68 @@
+/* Phone layout: board first, everything reachable with one thumb. */
+@media (max-width: 560px) {
+  .page-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.7rem 0.7rem 1.4rem;
+  }
+
+  /* Let the parts of the header and the board column be ordered together. */
+  .topbar, .layout, .right-col { display: contents; }
+
+  .brand-block { order: 1; padding-right: 9.5rem; min-height: 2.9rem; display: flex; align-items: center; }
+  .brand-tagline { display: none; }
+  .storybook-ui h1, h1 { font-size: 1.55rem; line-height: 1; white-space: nowrap; text-shadow: none; }
+  .top-actions { position: absolute; top: 0.7rem; right: 0.7rem; z-index: 2; }
+  #help-btn { display: none; }
+  .models-button { padding: 0.3rem 0.8rem; }
+
+  .left-col { order: 2; }
+  .turn-card { order: 3; padding: 0.35rem 0.8rem; }
+  #card-outcome { order: 4; }
+  #card-top-moves { order: 5; }
+  .player-controls { order: 6; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  #card-controls { order: 7; }
+  #card-chart { order: 8; }
+  #card-moves { order: 9; }
+  .mode-strip { order: 10; justify-content: center; margin: 0; }
+  .page-footer { order: 11; margin-top: 0; }
+
+  .left-col { max-width: none; }
+  .turn-card-inner { padding: 0; }
+  #turn-color, #turn-move { display: inline; }
+  #turn-move::before { content: "· "; }
+
+  .board-wrap { padding: 0; }
+  .board-glow { inset: -0.2rem; }
+  .status-line { min-height: 1.4rem; margin: 0.35rem 0 0.2rem; font-size: 1.15rem; }
+  .board-controls { margin-top: 0; }
+
+  .right-col .card { padding: 0.7rem 0.9rem; }
+  .control-grid { flex-wrap: nowrap; gap: 0.5rem; }
+  .control-grid .button { flex: 1; padding: 0.4rem; white-space: nowrap; }
+  .save-note { min-height: 0; }
+  #undo-btn-controls, #flip-btn-controls { display: none; }
+  .outcome-body { min-height: 6.4rem; }
+  .button { min-height: 2.75rem; }
+  .top-move-row { min-height: 2.5rem; }
+  .move-item { min-height: 2.4rem; }
+
+  .drawer-panel { display: flex; flex-direction: column; }
+  .drawer-head { order: 1; }
+  .models-list { order: 2; margin: 0 0 0.9rem; }
+  .upload-form { order: 3; }
+  .upload-progress { order: 4; }
+  .upload-result { order: 5; }
+}
+
+/* Touch screens: no hover wobble that sticks after a tap, no moving
+ * background that keeps the processor busy, no keyboard hints. */
+@media (hover: none) {
+  .card:hover, .button:hover { animation: none; }
+  .paper-decor *, .board-glow { animation: none !important; }
+  .board-hint { display: none; }
+  html { touch-action: manipulation; }
+  #board img { touch-action: none; }
+  body { -webkit-tap-highlight-color: transparent; }
+}

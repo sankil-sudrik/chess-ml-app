@@ -1,0 +1,26 @@
+{
+  "model_id": "elosight",
+  "name": "EloSight",
+  "uploaded_at": "2026-12-26T22:01:43Z",
+  "files": [
+    {
+      "field": "checkpoint",
+      "stored_name": "checkpoint.pt",
+      "bytes": 5992189,
+      "sha256": "a61868c25728afcc9acf4f1ebea36a4b31d831971226644a8be1e2de32a4458a"
+    },
+    {
+      "field": "config",
+      "stored_name": "config.json",
+      "bytes": 452,
+      "sha256": "cffdf8ca02ac632ea685808ac503bf48a796cd960ee7152a767e6ea2d629abbb"
+    },
+    {
+      "field": "metrics",
+      "stored_name": "metrics.json",
+      "bytes": 662,
+      "sha256": "6b58640acfbf45b8414cc0ac38e73fc5999c25151a4173591e7f1cd3d75be8a5"
+    }
+  ],
+  "checkpoint_sha256": "a61868c25728afcc9acf4f1ebea36a4b31d831971226644a8be1e2de32a4458a"
+}
