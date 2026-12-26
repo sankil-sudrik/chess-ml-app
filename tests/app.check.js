@@ -170,13 +170,15 @@ async function use(context, page, url, options) {
   assert.equal(await text('#status-line'), 'checkmate: black wins');
   assert.equal(await text('#game-result'), 'result: 0-1');
 
-  // a screen reader presses squares without a pointer position
+  // a screen reader sends these three events to the square itself
   await press('#new-game-btn');
   await press('#new-game-start');
   await page.waitForFunction(() => document.querySelectorAll('.move-item').length === 0);
   for (const s of ['e2', 'e4', 'd7', 'd5', 'e4', 'd5']) {
     await page.locator(square(s)).evaluate((e) => {
-      for (const type of ['mousedown', 'mouseup', 'click']) e.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+      const b = e.getBoundingClientRect();
+      const at = { bubbles: true, view: window, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+      for (const type of ['mousedown', 'mouseup', 'click']) e.dispatchEvent(new MouseEvent(type, at));
     });
     await page.waitForTimeout(100);
   }

@@ -32,6 +32,7 @@
     renderedFen: null,
     orientation: 'white',
     selected: null,
+    pressSelected: null,
     legalTargets: [],
     focusSquare: 'e2',
     boardKeyboardActive: false,
@@ -902,17 +903,13 @@
     if (app.state.turn.color === 'white' && piece.charAt(0) !== 'w') return false;
     if (app.state.turn.color === 'black' && piece.charAt(0) !== 'b') return false;
     if (!isOwnPieceAt(source)) return false;
+    app.pressSelected = app.selected === source ? null : source;
     selectSquare(source);
     return true;
   }
 
   function onDrop(source, target) {
     if (source === target) return 'snapback';
-    if (target === 'offboard') {
-      // Also a press by a screen reader, which has no position. Its click follows and must count.
-      deselectSquare();
-      return 'snapback';
-    }
     app.recentDragAt = Date.now();
     if (!app.ready || !app.state || app.busyMove || !isHumanTurn()) {
       deselectSquare();
@@ -980,7 +977,11 @@
     const square = squareNameFromElement(squareEl);
     if (!square) return;
     app.focusSquare = square;
-    handleSquareActivate(square);
+    // A screen reader press sends mouse down and a click to the same square. The
+    // mouse down has just selected it, so this click must not deselect it again.
+    const justSelected = app.pressSelected === square && app.selected === square;
+    app.pressSelected = null;
+    if (!justSelected) handleSquareActivate(square);
   }
 
   function onBoardKeydown(event) {
