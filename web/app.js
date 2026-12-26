@@ -908,6 +908,11 @@
 
   function onDrop(source, target) {
     if (source === target) return 'snapback';
+    if (target === 'offboard') {
+      // Also a press by a screen reader, which has no position. Its click follows and must count.
+      deselectSquare();
+      return 'snapback';
+    }
     app.recentDragAt = Date.now();
     if (!app.ready || !app.state || app.busyMove || !isHumanTurn()) {
       deselectSquare();

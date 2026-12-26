@@ -1,4 +1,8 @@
 /* Phone layout: board first, everything reachable with one thumb. */
+
+/* Without this the page jumps down when the move list above the players grows. */
+html { overflow-anchor: none; }
+
 @media (max-width: 560px) {
   .page-shell {
     display: flex;

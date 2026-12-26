@@ -55,8 +55,19 @@ async function use(context, page, url, options) {
   await page.waitForFunction(() => document.getElementById('active-model-label').textContent === 'active: EloSight');
   for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']) await move(m);
   assert.match(await text('#outcome-body'), /collecting history 5\/8/);
-  for (const m of ['a7a6', 'b5a4', 'g8f6']) await move(m);
+  for (const m of ['a7a6', 'b5a4']) await move(m);
+  // the page must stay where it is when the predictions appear
+  await press(square('g8'));
+  const y = Math.round((await page.locator(square('f6')).boundingBox()).y - 10);
+  await page.evaluate((to) => window.scrollTo(0, to), y);
+  await page.waitForTimeout(200);
+  const f6 = await page.locator(square('f6')).boundingBox();
+  const point = [f6.x + f6.width / 2, f6.y + f6.height / 2];
+  await (touch ? page.touchscreen.tap(...point) : page.mouse.click(...point)); // press() would scroll the page itself
   await page.waitForSelector('.top-move-row');
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => Math.round(window.scrollY)), y, 'the page jumped');
+  await page.evaluate(() => window.scrollTo(0, 0));
   assert.equal(await page.locator('.top-move-row').count(), 10);
   assert.equal(await top(), 'd3');
 
@@ -158,6 +169,18 @@ async function use(context, page, url, options) {
   for (const m of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) await move(m);
   assert.equal(await text('#status-line'), 'checkmate: black wins');
   assert.equal(await text('#game-result'), 'result: 0-1');
+
+  // a screen reader presses squares without a pointer position
+  await press('#new-game-btn');
+  await press('#new-game-start');
+  await page.waitForFunction(() => document.querySelectorAll('.move-item').length === 0);
+  for (const s of ['e2', 'e4', 'd7', 'd5', 'e4', 'd5']) {
+    await page.locator(square(s)).evaluate((e) => {
+      for (const type of ['mousedown', 'mouseup', 'click']) e.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    });
+    await page.waitForTimeout(100);
+  }
+  assert.deepEqual(await page.locator('.move-item').allInnerTexts(), ['e4', 'd5', 'exd5']);
 
   await page.goto(url + '?ui=classic');
   await page.waitForFunction(() => document.getElementById('active-model-label').textContent === 'active: EloSight');
