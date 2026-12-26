@@ -34,7 +34,7 @@ jobs:
             ~/.cargo/registry
             windows/target
           key: windows-${{ hashFiles('windows/Cargo.lock') }}
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Build
         shell: bash
         working-directory: windows
@@ -50,22 +50,10 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         with: *cache
       - name: Use the real app
-        shell: bash
-        env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
-          SHOT: windows.png
-        run: |
-          ./out/ChessPredictor-*-portable.exe &
-          node tests/windows.check.js
-      - name: Show the screen
-        if: failure()
         shell: pwsh
-        run: ./tests/windows.report.ps1
+        run: ./tests/windows.check.ps1 (Get-Item out/*-portable.exe)
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out/ }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: windows-screenshot, path: windows.png, if-no-files-found: ignore }
 
   android:
     runs-on: ubuntu-latest
