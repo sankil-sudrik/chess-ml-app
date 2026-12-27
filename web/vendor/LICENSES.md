@@ -68,3 +68,11 @@ POSSIBILITY OF SUCH DAMAGE.
 ## Board reader
 
 `engine/board-reader.pt` was trained for this app on pictures drawn with the pieces of these packages (none of their files are included): @alepot55/chessboardjs (ISC), @kolkrabbi/kol-chess, @mirasen/chessboard, chessboard-element, chessiro-canvas, dawikk-chessboard, cm-chessboard (MIT), kokopu-react (LGPL-3.0-or-later), and the DejaVu Sans and FreeSerif fonts.
+
+## Photo reader
+
+`engine/photo-reader.pt` and `engine/photo-corners.pt` were trained for this app and are licensed CC BY-NC-SA 4.0 (non-commercial), because of the second source:
+
+- Chessboard renders by Peter A. Massih, CC BY 4.0, https://huggingface.co/datasets/PeterAM4/chessboard-renders
+- ChessReD2K by Athanasios Masouris and Jan van Gemert, CC BY-NC-SA 4.0, https://doi.org/10.4121/99b5c721-280b-450b-b058-b2900b69a90f
+- chess-pieces-merged by dopaul, CC BY 4.0, https://huggingface.co/datasets/dopaul/chess-pieces-merged (`tests/board-photo.jpg` is from this set too)

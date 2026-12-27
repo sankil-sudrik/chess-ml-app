@@ -214,6 +214,23 @@ async function use(context, page, url, options) {
   await press('.top-move-row');
   await page.waitForFunction(() => document.querySelectorAll('.move-item').length === 1);
 
+  // a photo of a real board, seen from black's side, with dead pieces next to it
+  await press('#picture-btn');
+  await page.setInputFiles('#picture-file', path.join(__dirname, 'board-photo.jpg'));
+  await page.waitForFunction(() => /board found/.test(document.getElementById('picture-message').textContent), null, { timeout: 40000 });
+  assert.equal(await page.inputValue('#picture-kind'), 'photo');
+  const seen = () => page.evaluate(() => Array.from(document.querySelectorAll('#picture-board button')).map((b) => b.getAttribute('aria-label')).filter((t) => !t.includes('empty')).map((t) => t.replace(', please check', '')).sort().join('; '));
+  const photo = await seen();
+  assert.equal(photo.split('; ').length, 22);
+  ['g1, white king', 'f1, white rook', 'd2, white queen', 'b2, white bishop', 'h3, white knight', 'b7, white rook', 'g8, black king', 'a4, black queen', 'd5, black knight', 'a8, black rook', 'g5, black pawn'].forEach((p) => assert.ok(photo.includes(p), p + ' in ' + photo));
+  for (let i = 0; i < 4; i += 1) await press('#picture-rotate');
+  assert.equal(await seen(), photo);
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'photo-' + options.viewport.width + '.png') });
+  await press('#picture-start');
+  await page.waitForSelector('.top-move-row');
+  assert.equal(await page.evaluate(async () => (await window.ChessBackend.request('/api/state')).game.fen.split(' ')[0]),
+    'r4rk1/pR3pb1/n3p2p/3n2p1/q2P4/5P1N/1BPQ3P/5RK1');
+
   await page.goto(url + '?ui=classic');
   await page.waitForFunction(() => document.getElementById('active-model-label').textContent === 'active: EloSight');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -6,9 +6,9 @@
   const CLASSES = '.PNBRQKpnbrqk';
   const N = 32;
 
-  /* The colour at the bottom of the picture, from where the pieces stand. */
-  function bottomSide(cells) {
-    let white = 0; // evidence that white is at the bottom
+  /* Evidence that white is at the bottom of the picture, from where the pieces stand. */
+  function whiteBelow(cells) {
+    let white = 0;
     const pawns = { P: [], p: [] };
     cells.forEach((c, i) => {
       if (c === '.') return;
@@ -21,8 +21,9 @@
     });
     // Pawns of both colours on one file have nearly always not passed each other.
     pawns.P.forEach((a) => pawns.p.forEach((b) => { if (a % 8 === b % 8) white += a > b ? 2 : -2; }));
-    return white >= 0 ? 'white' : 'black';
+    return white;
   }
+  const bottomSide = (cells) => (whiteBelow(cells) >= 0 ? 'white' : 'black');
 
   function createReader(tensors, wasm) {
     const kernels = new WebAssembly.Instance(wasm, {}).exports;
@@ -137,4 +138,5 @@
 
   root.createBoardReader = createReader;
   root.bottomSide = bottomSide;
+  root.whiteBelow = whiteBelow;
 })(typeof self !== 'undefined' ? self : globalThis);

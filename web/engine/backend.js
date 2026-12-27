@@ -624,5 +624,6 @@
     return modelInfo(id);
   }
 
-  window.ChessBackend = { request: request, addModel: addModel, readBoard: (image, box) => ask('read', { image: image, box: box }), saveSettingsNow: saveSettingsNow };
+  window.ChessBackend = { request: request, addModel: addModel, readBoard: (image, box) => ask('read', { image: image, box: box }),
+    findCorners: (image) => ask('corners', { image: image }), readPhoto: (image, corners) => ask('photo', { image: image, corners: corners }), saveSettingsNow: saveSettingsNow };
 })();

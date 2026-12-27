@@ -46,7 +46,7 @@ adb push "$out/android.png" /sdcard/Download/board-shot.png
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/board-shot.png > /dev/null
 reach "read picture"
 find_text "read a board picture"
-reach "Choose File" || reach "screenshot"
+reach "photo or screenshot"
 find_text "board-shot"
 tap "board-shot"
 find_text "board found"

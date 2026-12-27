@@ -72,3 +72,43 @@ EXPORT(add_relu) void add_relu(float *x, const float *y, int n) {
   for (int i = 0; i < n; i += 4)
     wasm_v128_store(x + i, wasm_f32x4_max(wasm_f32x4_add(wasm_v128_load(x + i), wasm_v128_load(y + i)), zero));
 }
+
+/* 3x3 convolution for any size and stride 1 or 2, for the photo reader. Maps are [channel][h][w].
+ * pad: scratch of ci * (h + 2) * pw floats, where pw = (w + 2 + 16) rounded up to a multiple of 4. */
+EXPORT(conv3any) void conv3any(const float *in, const float *w, const float *b, float *out, float *pad,
+                               int ci, int co, int h, int wd, int stride, int relu) {
+  const int pw = (wd + 2 + 16 + 3) & ~3, oh = (h + stride - 1) / stride, ow = (wd + stride - 1) / stride;
+  const long plane = (long)(h + 2) * pw;
+  __builtin_memset(pad, 0, (unsigned long)ci * plane * sizeof(float));
+  for (int i = 0; i < ci; i++)
+    for (int r = 0; r < h; r++)
+      __builtin_memcpy(pad + i * plane + (r + 1) * pw + 1, in + ((long)i * h + r) * wd, (unsigned long)wd * sizeof(float));
+  const v128_t zero = wasm_f32x4_const_splat(0.0f);
+  for (int o = 0; o < co; o++) {
+    const float *k0 = w + (long)o * ci * 9;
+    for (int r = 0; r < oh; r++)
+      for (int s = 0; s < ow; s += 8) {
+        v128_t lo = wasm_f32x4_splat(b[o]), hi = lo;
+        const float *k = k0, *p = pad + (long)r * stride * pw + s * stride;
+        for (int i = 0; i < ci; i++, k += 9, p += plane)
+          for (int y = 0; y < 3; y++)
+            for (int x = 0; x < 3; x++) {
+              v128_t c = wasm_v128_load32_splat(k + y * 3 + x);
+              const float *q = p + y * pw + x;
+              v128_t u, v;
+              if (stride == 1) { u = wasm_v128_load(q); v = wasm_v128_load(q + 4); }
+              else {
+                u = wasm_i32x4_shuffle(wasm_v128_load(q), wasm_v128_load(q + 4), 0, 2, 4, 6);
+                v = wasm_i32x4_shuffle(wasm_v128_load(q + 8), wasm_v128_load(q + 12), 0, 2, 4, 6);
+              }
+              lo = wasm_f32x4_add(lo, wasm_f32x4_mul(c, u));
+              hi = wasm_f32x4_add(hi, wasm_f32x4_mul(c, v));
+            }
+        if (relu) { lo = wasm_f32x4_max(lo, zero); hi = wasm_f32x4_max(hi, zero); }
+        float t[8];
+        wasm_v128_store(t, lo); wasm_v128_store(t + 4, hi);
+        const int n = ow - s < 8 ? ow - s : 8;
+        for (int x = 0; x < n; x++) out[((long)o * oh + r) * ow + s + x] = t[x];
+      }
+  }
+}

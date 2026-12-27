@@ -2,7 +2,7 @@
 
 **Android 8 or newer:** download `…-android.apk` on the phone, open it and allow installing from this source.
 
-**New: read a board from a screenshot.** *Read picture* finds the board, names the pieces, counts them, lists the dead ones and shows the model's guess at once. You can correct any square. It is for screenshots, not for photos of a real board.
+**New: read a board from a photo or screenshot.** *Read picture* finds the board, names the pieces, counts them, lists the dead ones and shows the model's guess at once. You can correct any square. For photos, stand at an angle, not straight above, with the whole board in view.
 
 - Two models inside: **EloSight** (latest) and the **first model (GRU)**, each with its config and metrics. More can be added under *Models*.
 - No Python or PyTorch: a few MB instead of 523 MB.

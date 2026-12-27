@@ -38,9 +38,11 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final String FOLDER = "Chess Predictor";
     private static final int PICK_FILE = 1;
+    private static final int TAKE_PHOTO = 2;
 
     private WebView web;
     private ValueCallback<Uri[]> picked;
+    private Uri photo; // where the camera app puts its picture
 
     @Override
     protected void onCreate(Bundle state) {
@@ -89,8 +91,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
-        if (request != PICK_FILE || picked == null) return;
-        Uri file = result == RESULT_OK && data != null ? data.getData() : null;
+        if (request == TAKE_PHOTO && result != RESULT_OK && photo != null) getContentResolver().delete(photo, null, null);
+        if (picked == null) return;
+        Uri file = result != RESULT_OK ? null : request == TAKE_PHOTO ? photo : data != null ? data.getData() : null;
         picked.onReceiveValue(file == null ? null : new Uri[] {file});
         picked = null;
     }
@@ -160,6 +163,20 @@ public class MainActivity extends Activity {
             // Android has no type for .pt files, so all files are shown for them. The page checks the choice.
             String[] accept = params.getAcceptTypes();
             boolean image = accept.length > 0 && accept[0].startsWith("image/");
+            // The camera app takes the photo, so this app needs no camera permission.
+            if (image && params.isCaptureEnabled() && Build.VERSION.SDK_INT >= 29) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, "chess-board-" + System.currentTimeMillis() + ".jpg");
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                photo = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                try {
+                    startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo)
+                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION), TAKE_PHOTO);
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    if (photo != null) getContentResolver().delete(photo, null, null);
+                }
+            }
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType(image ? "image/*" : "*/*");
             try {

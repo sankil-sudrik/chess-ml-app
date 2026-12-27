@@ -21,3 +21,6 @@
 .picture-dialog select, .picture-dialog input[type="number"] { width: 100%; min-height: 2.4rem; padding: 0.24rem 0.6rem; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font: inherit; }
 .picture-wide { grid-column: 1 / -1; }
 @media (max-width: 560px) { .picture-pair { grid-template-columns: 1fr; } #picture-canvas { max-height: 17rem; } }
+.picture-camera, .picture-photo-only, .is-photo .picture-flat-only { display: none; }
+.is-photo .picture-photo-only { display: block; }
+@media (pointer: coarse) { .picture-camera { display: block; } }

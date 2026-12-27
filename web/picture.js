@@ -8,7 +8,9 @@
   const PIECES = 'KQRBNPkqrbnp';
   let image = null;   // ImageData of the whole picture
   let bitmap = null;
-  let box = null;     // { x, y, size } of the board in the picture
+  let box = null;     // { x, y, size } of the board in a screenshot
+  let corners = null; // the board in a photo: bottom left, bottom right, top right, top left
+  let kind = 'flat';  // or 'photo'
   let board = null;   // 64 letters, a8 first
   let unsure = [];
   let tool = '.';
@@ -28,6 +30,28 @@
     $('picture-message').classList.toggle('error', Boolean(isError));
   }
 
+  /* Board coordinates 0..8 -> the picture, seen in perspective */
+  function boardPoint([p0, p1, p2, p3]) {
+    const a = { x: p1.x - p2.x, y: p1.y - p2.y }; const b = { x: p3.x - p2.x, y: p3.y - p2.y };
+    const s = { x: p0.x - p1.x + p2.x - p3.x, y: p0.y - p1.y + p2.y - p3.y };
+    const det = a.x * b.y - b.x * a.y;
+    const g = (s.x * b.y - b.x * s.y) / det; const h = (a.x * s.y - s.x * a.y) / det;
+    return (u, v) => {
+      const m = u / 8; const n = v / 8; const w = g * m + h * n + 1;
+      const f = (k) => ((p1[k] - p0[k] + g * p1[k]) * m + (p3[k] - p0[k] + h * p3[k]) * n + p0[k]) / w;
+      return { x: f('x'), y: f('y') };
+    };
+  }
+  function setKind(value) {
+    kind = value;
+    $('picture-kind').value = value;
+    $('picture-dialog').classList.toggle('is-photo', value === 'photo');
+  }
+  function middleCorners() {
+    const x = image.width; const y = image.height;
+    return [{ x: x * 0.15, y: y * 0.8 }, { x: x * 0.85, y: y * 0.8 }, { x: x * 0.75, y: y * 0.25 }, { x: x * 0.25, y: y * 0.25 }];
+  }
+
   function drawPicture() {
     const canvas = $('picture-canvas');
     canvas.width = image.width;
@@ -37,17 +61,16 @@
     const unit = Math.max(image.width, image.height) / 400;
     c.strokeStyle = '#C2410C';
     c.lineWidth = 2 * unit;
-    c.strokeRect(box.x, box.y, box.size, box.size);
-    c.lineWidth = unit * 0.7;
-    for (let i = 1; i < 8; i += 1) {
-      const d = box.size * i / 8;
+    const q = kind === 'photo' ? corners : [[0, 1], [1, 1], [1, 0], [0, 0]].map(([a, b]) => ({ x: box.x + a * box.size, y: box.y + b * box.size }));
+    const at = boardPoint(q);
+    for (let i = 0; i <= 8; i += 1) {
+      c.lineWidth = unit * (i % 8 ? 0.7 : 2);
       c.beginPath();
-      c.moveTo(box.x + d, box.y); c.lineTo(box.x + d, box.y + box.size);
-      c.moveTo(box.x, box.y + d); c.lineTo(box.x + box.size, box.y + d);
+      [[i, 0, i, 8], [0, i, 8, i]].forEach(([a, b, d, e]) => { const s = at(a, b); const t = at(d, e); c.moveTo(s.x, s.y); c.lineTo(t.x, t.y); });
       c.stroke();
     }
     c.fillStyle = '#C2410C';
-    [[box.x, box.y], [box.x + box.size, box.y + box.size]].forEach(([x, y]) => {
+    (kind === 'photo' ? q : [q[3], q[1]]).forEach(({ x, y }) => {
       c.beginPath(); c.arc(x, y, 7 * unit, 0, 7); c.fill();
     });
   }
@@ -115,6 +138,15 @@
 
   async function readPieces() {
     const id = reading += 1;
+    if (kind === 'photo') {
+      const seen = await ChessBackend.readPhoto(image, corners);
+      if (id !== reading) return;
+      $('picture-side').value = 'white';
+      board = seen.cells;
+      unsure = seen.unsure;
+      refresh();
+      return;
+    }
     const result = await ChessBackend.readBoard(image, box);
     if (id !== reading) return;
     if ($('picture-side').dataset.touched !== 'yes') $('picture-side').value = result.bottom;
@@ -136,15 +168,30 @@
       c.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       image = c.getImageData(0, 0, canvas.width, canvas.height);
       bitmap = canvas;
-      const found = findBoard(image);
+      let found = findBoard(image);
       const side = Math.min(image.width, image.height);
       box = found || { x: (image.width - side) / 2, y: (image.height - side) / 2, size: side };
-      $('picture-work').hidden = false;
+      $('picture-work').hidden = true;
       $('picture-side').dataset.touched = '';
       $('picture-last').replaceChildren();
+      corners = null;
+      setKind(found ? 'flat' : 'photo');
+      if (found) {
+        await readPieces();
+        // A photo from straight above can look like a screenshot, but its pieces do not.
+        if (unsure.length > 16) { setKind('photo'); found = null; }
+      }
+      if (kind === 'photo') {
+        message('looking for the board. this can take a few seconds');
+        const seen = await ChessBackend.findCorners(image);
+        corners = seen ? seen.corners : middleCorners();
+        found = seen && seen.board > 0.6; // less than this: these four points do not hold a chess board
+        drawPicture();
+        await readPieces();
+      }
       drawPicture();
-      await readPieces();
-      message(found ? 'board found. compare it with your picture.' : 'no board found by itself. drag the two corners onto the board corners.', !found);
+      $('picture-work').hidden = false;
+      message(found ? 'board found. compare it with your picture.' : 'no board found by itself. drag the corners onto the board.', !found);
     } catch (err) {
       message('this picture could not be read: ' + err.message, true);
     }
@@ -188,7 +235,7 @@
       $('picture-dialog').showModal();
     });
     $('picture-close').addEventListener('click', () => $('picture-dialog').close());
-    $('picture-file').addEventListener('change', (e) => { if (e.target.files[0]) open(e.target.files[0]); });
+    ['picture-file', 'picture-camera'].forEach((id) => $(id).addEventListener('change', (e) => { if (e.target.files[0]) open(e.target.files[0]); }));
     document.addEventListener('paste', (e) => {
       const item = Array.from(e.clipboardData ? e.clipboardData.files : []).find((f) => f.type.startsWith('image/'));
       if (!item) return;
@@ -203,10 +250,30 @@
       refresh();
     });
     $('picture-turn').addEventListener('change', drawCount);
+    $('picture-rotate').addEventListener('click', () => {
+      const from = board.map((_, i) => (i % 8) * 8 + 7 - Math.floor(i / 8)); // a quarter turn
+      unsure = unsure.map((i) => from.indexOf(i));
+      board = from.map((i) => board[i]);
+      refresh();
+    });
+    $('picture-kind').addEventListener('change', async () => {
+      try {
+        setKind($('picture-kind').value);
+        if (kind === 'photo' && !corners) corners = ((await ChessBackend.findCorners(image)) || { corners: middleCorners() }).corners;
+        drawPicture();
+        await readPieces();
+      } catch (err) { message(err.message, true); }
+    });
 
     const canvas = $('picture-canvas');
     canvas.addEventListener('pointerdown', (e) => {
       const p = point(e);
+      if (kind === 'photo') {
+        const far = corners.map((q) => Math.hypot(p.x - q.x, p.y - q.y));
+        drag = { corner: far.indexOf(Math.min(...far)) };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       const first = Math.hypot(p.x - box.x, p.y - box.y) < Math.hypot(p.x - box.x - box.size, p.y - box.y - box.size);
       drag = first ? { x: box.x + box.size, y: box.y + box.size, sign: -1 } : { x: box.x, y: box.y, sign: 1 };
       canvas.setPointerCapture(e.pointerId);
@@ -214,6 +281,17 @@
     canvas.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const p = point(e);
+      if (kind === 'photo') {
+        const next = corners.slice();
+        next[drag.corner] = { x: Math.max(0, Math.min(image.width, p.x)), y: Math.max(0, Math.min(image.height, p.y)) };
+        // The four corners must stay a real, not folded, shape.
+        const ok = next.every((q, i) => {
+          const a = next[(i + 1) % 4]; const b = next[(i + 2) % 4];
+          return (a.x - q.x) * (b.y - a.y) - (a.y - q.y) * (b.x - a.x) < -200;
+        });
+        if (ok) { corners = next; drawPicture(); }
+        return;
+      }
       const size = Math.max(40, ((p.x - drag.x) + (p.y - drag.y)) / 2 * drag.sign);
       box = drag.sign > 0 ? { x: drag.x, y: drag.y, size: size } : { x: drag.x - size, y: drag.y - size, size: size };
       drawPicture();

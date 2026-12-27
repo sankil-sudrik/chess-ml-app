@@ -1,6 +1,6 @@
 /* Runs the model away from the screen thread, so the board never freezes. */
-/* global importScripts, readCheckpoint, ChessEngine, createBoardReader */
-importScripts('checkpoint.js', 'engine.js', 'boardreader.js');
+/* global importScripts, readCheckpoint, ChessEngine, createBoardReader, createPhotoReader */
+importScripts('checkpoint.js', 'engine.js', 'boardreader.js', 'photoreader.js');
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const wasm = fetch('kernels.wasm').then(async (r) => WebAssembly.compile(await r.arrayBuffer()));
@@ -11,15 +11,26 @@ async function build(checkpoint, config) {
 }
 
 let reader = null; // loaded the first time a picture is read
+let photo = null;
+const file = async (name) => readCheckpoint(await (await fetch(name)).arrayBuffer());
+function photoReader() {
+  if (!photo) {
+    photo = Promise.all([file('photo-reader.pt'), file('photo-corners.pt'), wasm]).then((f) => createPhotoReader(...f));
+    photo.catch(() => { photo = null; });
+  }
+  return photo;
+}
 
 const actions = {
   async read({ image, box }) {
     if (!reader) {
-      reader = fetch('board-reader.pt').then(async (r) => createBoardReader(readCheckpoint(await r.arrayBuffer()), await wasm));
+      reader = Promise.all([file('board-reader.pt'), wasm]).then((f) => createBoardReader(...f));
       reader.catch(() => { reader = null; });
     }
     return (await reader).read(image, box);
   },
+  async corners({ image }) { return (await photoReader()).findCorners(image); },
+  async photo({ image, corners }) { return (await photoReader()).read(image, corners); },
   async load({ model, checkpoint, config }) {
     models.set(model, await build(checkpoint, config));
     return true;

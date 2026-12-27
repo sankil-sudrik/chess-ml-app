@@ -276,14 +276,17 @@
         <h2 id="picture-heading">read a board picture</h2>
         <button id="picture-close" class="button icon-button" type="button" aria-label="close">×</button>
       </div>
-      <p class="pencil">pick a screenshot of a chess board. the picture stays on this device.</p>
-      <div class="field"><label for="picture-file">screenshot</label><input id="picture-file" type="file" accept="image/*"></div>
+      <p class="pencil">pick a photo of your board or a screenshot. the picture stays on this device. for a photo: stand at an angle, not straight above, with the whole board in view.</p>
+      <div class="field"><label for="picture-file">photo or screenshot</label><input id="picture-file" type="file" accept="image/*"></div>
+      <div class="field picture-camera"><label for="picture-camera">or use the camera</label><input id="picture-camera" type="file" accept="image/*" capture="environment"></div>
       <p id="picture-message" class="picture-message" role="status" aria-live="polite"></p>
       <div id="picture-work" hidden>
         <div class="picture-pair">
           <div>
-            <canvas id="picture-canvas" aria-label="your picture. drag the two corners onto the board corners."></canvas>
-            <p class="small pencil">wrong frame? drag its two corners onto the board corners.</p>
+            <canvas id="picture-canvas" aria-label="your picture. drag the marked corners onto the corners of the 64 squares."></canvas>
+            <p class="small pencil">wrong frame? drag its corners onto the corners of the 64 squares, not of the border.</p>
+            <div class="field"><label for="picture-kind">this picture is</label>
+              <select id="picture-kind"><option value="flat">a screenshot</option><option value="photo">a photo of a real board</option></select></div>
           </div>
           <div>
             <div id="picture-board" class="picture-board" role="group" aria-label="the board that was read"></div>
@@ -293,7 +296,9 @@
         </div>
         <div id="picture-count" class="picture-count" aria-live="polite"></div>
         <div class="dialog-grid">
-          <div class="field"><label for="picture-side">bottom of the picture</label>
+          <div class="field picture-photo-only"><span id="picture-turn-label">white must be at the bottom</span>
+            <button id="picture-rotate" class="button" type="button" aria-describedby="picture-turn-label">turn the board</button></div>
+          <div class="field picture-flat-only"><label for="picture-side">bottom of the picture</label>
             <select id="picture-side"><option value="white">white</option><option value="black">black</option></select></div>
           <div class="field"><label for="picture-turn">whose turn is it?</label>
             <select id="picture-turn"><option value="white">white</option><option value="black">black</option></select></div>
