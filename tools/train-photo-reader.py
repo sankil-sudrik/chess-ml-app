@@ -70,6 +70,20 @@ def fetch(url, path):
     subprocess.run(["curl", "-fsSL", "--retry", "20", "--retry-delay", "15", "--retry-all-errors", "-C", "-", url, "-o", str(tmp)], check=True)
     tmp.rename(path); return path
 
+class Later:
+    """Downloads the real photos while the training on renders runs. Their site is often busy, so nothing waits for it."""
+    def __init__(self, dirs):
+        self.jobs = []
+        for name, key in (("annotations.json", "3cae6364-daca-4967-b426-1e4b68cdb64c"), ("chessred2k.zip", "410e41c7-dde5-413f-8722-3e112363a1a2")):
+            path = dirs / name; tmp = path.with_suffix(".tmp")
+            if not path.exists(): self.jobs.append((subprocess.Popen(["curl", "-fsSL", "--retry", "100", "--retry-delay", "60", "--retry-all-errors", "-C", "-", TU + key, "-o", str(tmp)], stderr=subprocess.DEVNULL), tmp, path))
+    def ready(self):
+        good = True
+        for job, tmp, path in self.jobs:
+            if job.poll() == 0: tmp.rename(path)
+            else: job.kill(); good = False
+        self.jobs = []; return good
+
 class Data:
     """Boards on disk: cutouts, flatness, labels, small pictures, corners"""
     def __init__(self, base): self.x, self.s = (np.load(f"{base}_{n}.npy", mmap_mode="r") for n in "xs"); z = np.load(f"{base}_z.npz"); self.f, self.y, self.k = z["f"], z["y"].astype(np.int64), z["k"]
@@ -90,7 +104,7 @@ def renders(name, dirs, pool):
     return Data(base)
 
 def photos(dirs, pool, limit):
-    a = json.load(open(fetch(TU + "3cae6364-daca-4967-b426-1e4b68cdb64c", dirs / "annotations.json"))); z = zipfile.ZipFile(fetch(TU + "410e41c7-dde5-413f-8722-3e112363a1a2", dirs / "chessred2k.zip"))
+    a = json.load(open(dirs / "annotations.json")); z = zipfile.ZipFile(dirs / "chessred2k.zip")
     names = {pathlib.Path(n).name: n for n in z.namelist() if n.endswith(".jpg")}; img = {i["id"]: i["file_name"] for i in a["images"]}
     corner = {c["image_id"]: [c["corners"][k] for k in ("bottom_left", "bottom_right", "top_right", "top_left")] for c in a["annotations"]["corners"]}; kind = {c["id"]: c["name"] for c in a["categories"]}; y = {}
     for p in a["annotations"]["pieces"]:
@@ -233,20 +247,27 @@ def main():
     a.add_argument("--data", default="/kaggle/temp/photo-reader" if os.path.isdir("/kaggle") else "photo-data"); a.add_argument("--out", default="/kaggle/working" if os.path.isdir("/kaggle") else "photo-out"); a = a.parse_args()
     dirs, out = pathlib.Path(a.data), pathlib.Path(a.out); dirs.mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True); torch.manual_seed(0); dev = "cuda" if torch.cuda.is_available() else "cpu"; print("device:", dev, flush=True)
     if dev == "cpu" and a.hours > .5: sys.exit("No GPU: switch on a GPU in the notebook settings first.")
-    with mp.get_context("fork").Pool(os.cpu_count()) as pool:
-        base = [renders(f"train/{i:05d}", dirs, pool) for i in range(a.shards)]; tests = {n: renders(f"{n}/00000", dirs, pool) for n in ("test_iid", "test_unseen_pieces")}; real = photos(dirs, pool, a.photos)
-    torch.backends.cudnn.benchmark = True; M = a.hours * 60; res = {}; reader, corners = Reader().to(dev), Corners().to(dev); print("weights:", sum(p.numel() for p in reader.parameters()), sum(p.numel() for p in corners.parameters()), flush=True)
-    def report(tag, sets):
+    later = Later(dirs); pool = mp.get_context("fork").Pool(os.cpu_count())
+    base = [renders(f"train/{i:05d}", dirs, pool) for i in range(a.shards)]; tests = {n: renders(f"{n}/00000", dirs, pool) for n in ("test_iid", "test_unseen_pieces")}
+    torch.backends.cudnn.benchmark = True; M = a.hours * 60; res = {}; files = []; reader, corners = Reader().to(dev), Corners().to(dev); print("weights:", sum(p.numel() for p in reader.parameters()), sum(p.numel() for p in corners.parameters()), flush=True)
+    def pack():
+        json.dump(res, open(out / "photo-results.json", "w"), indent=1)
+        with zipfile.ZipFile(out / "photo-reader.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for f in ["photo-results.json"] + files: z.write(out / f, f)
+    def report(tag, sets, real=None):
         for n, d in sets.items(): res[f"{tag} reader {n}"] = test_reader(reader, d, dev); res[f"{tag} corners {n}"] = test_corners(corners, d, dev)
-        res[f"{tag} photo to pieces, real test photos"] = test_photos(corners, reader, real["test"].rows, dev)
+        if real: res[f"{tag} photo to pieces, real test photos"] = test_photos(corners, reader, real["test"].rows, dev)
         for k, v in res.items():
             if k.startswith(tag): print(k, v, flush=True)
-        json.dump(res, open(out / "photo-results.json", "w"), indent=1)
-    sets = {**tests, "real photos (test games)": real["test"]}
-    train("reader", reader, [(base, 1.)], M * .55, 1.5e-3, a.batch, dev, out / "photo-reader_free.pt"); train("corners", corners, [(base, 1.)], M * .15, 1.5e-3, a.batch, dev, out / "photo-corners_free.pt"); report("renders only:", sets)
-    train("reader", reader, [(base, .7), ([real["train"]], .3)], M * .2, 5e-4, a.batch, dev, out / "photo-reader_real.pt", 1); train("corners", corners, [(base, .6), ([real["train"]], .4)], M * .1, 7e-4, a.batch, dev, out / "photo-corners_real.pt", 1); report("renders and real:", sets)
-    with zipfile.ZipFile(out / "photo-reader.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for f in ["photo-results.json"] + [f"photo-{k}_{t}.pt" for k in ("reader", "corners") for t in ("free", "real")]: z.write(out / f, f)
-    print("DONE. Download photo-reader.zip", flush=True)
+        pack()
+    def fit(tag, real, minutes, peak, seed):
+        for kind, m, share, part in (("reader", reader, .3, .75), ("corners", corners, .4, .25)):
+            train(kind, m, [(base, 1. - share), ([real["train"]], share)] if real else [(base, 1.)], minutes * part, peak, a.batch, dev, out / f"photo-{kind}_{tag}.pt", seed); files.append(f"photo-{kind}_{tag}.pt")
+    fit("free", None, M * .72, 1.5e-3, 0); report("renders only:", tests)
+    if later.ready():
+        real = photos(dirs, pool, a.photos); sets = {"real photos (test games)": real["test"]}
+        report("renders only:", sets, real); fit("real", real, M * .28, 6e-4, 1); report("renders and real:", {**tests, **sets}, real)
+    else: print("The site with the real photos did not answer, so only the *_free.pt files were made.", flush=True)
+    pool.terminate(); print("DONE. Download photo-reader.zip", flush=True)
 
 if __name__ == "__main__": main()
