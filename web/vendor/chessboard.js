@@ -1655,7 +1655,7 @@
       if (!isDragging) return
 
       // prevent screen from scrolling
-      evt.preventDefault()
+      if (evt.cancelable !== false) evt.preventDefault() // changed for this app: a scroll that has started cannot be stopped
 
       updateDraggedPiece(evt.originalEvent.changedTouches[0].pageX,
         evt.originalEvent.changedTouches[0].pageY)

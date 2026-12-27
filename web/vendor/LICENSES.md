@@ -13,7 +13,7 @@ requests at runtime.
 
 ## Notes on local copies
 
-- `chessboard.js` and `chessboard.css` come from the `v1.0.0` tag's `lib/` folder.
+- `chessboard.js` and `chessboard.css` come from the `v1.0.0` tag's `lib/` folder. One line of `chessboard.js` is changed (marked "changed for this app").
   The build placeholder `@VERSION` was replaced with `1.0.0` and
   `RUN_ASSERTS = true` was replaced with `RUN_ASSERTS = false`, as the project's
   own `scripts/build.js` does. No other code changes were made.
