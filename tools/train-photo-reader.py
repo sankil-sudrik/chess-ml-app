@@ -77,10 +77,16 @@ class Later:
         for name, key in (("annotations.json", "3cae6364-daca-4967-b426-1e4b68cdb64c"), ("chessred2k.zip", "410e41c7-dde5-413f-8722-3e112363a1a2")):
             path = dirs / name; tmp = path.with_suffix(".tmp")
             if not path.exists(): self.jobs.append((subprocess.Popen(["curl", "-fsSL", "--retry", "100", "--retry-delay", "60", "--retry-all-errors", "-C", "-", TU + key, "-o", str(tmp)], stderr=subprocess.DEVNULL), tmp, path))
+    @staticmethod
+    def whole(path):
+        """A busy site can answer with an error page in place of the file."""
+        if path.name.startswith("chessred2k"): return zipfile.is_zipfile(path)
+        try: return bool(json.load(open(path)))
+        except ValueError: return False
     def ready(self):
         good = True
         for job, tmp, path in self.jobs:
-            if job.poll() == 0: tmp.rename(path)
+            if job.poll() == 0 and self.whole(tmp): tmp.rename(path)
             else: job.kill(); good = False
         self.jobs = []; return good
 
