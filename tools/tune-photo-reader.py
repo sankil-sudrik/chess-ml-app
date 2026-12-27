@@ -12,7 +12,7 @@ It has boxes, not squares, so the corner network places the boxes on the board. 
 position never appear in both its training and its test part.
 """
 import glob, importlib.util, itertools, multiprocessing as mp, pathlib, subprocess, sys
-import cv2, numpy as np, torch, torch.nn.functional as F
+import cv2, numpy as np, pyarrow.parquet as pq, torch, torch.nn.functional as F
 spec = importlib.util.spec_from_file_location("photo_train", pathlib.Path(__file__).with_name("train-photo-reader.py"))
 t = importlib.util.module_from_spec(spec); sys.modules["photo_train"] = t; spec.loader.exec_module(t)
 NM = [t.PIECES.index(x) for x in "bknpqrBKNPQR"]
