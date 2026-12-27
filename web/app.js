@@ -497,7 +497,7 @@
     app.lastChartSignature = signature;
     body.replaceChildren();
 
-    if (ply < WINDOW_LEN || status === 'collecting') {
+    if (status === 'collecting') {
       body.appendChild(make('p', 'state-message', 'chart starts after 8 moves'));
       return;
     }
@@ -521,9 +521,10 @@
     const margin = { l: 43, r: 17, t: 15, b: 39 };
     const plotW = W - margin.l - margin.r;
     const plotH = H - margin.t - margin.b;
-    const currentMove = Math.max(1, Math.ceil(ply / 2));
+    const shift = state.game.from_picture ? 1 : 0; // a picture has a point before the first move
+    const currentMove = Math.max(1, Math.ceil(ply / 2) + shift);
     const xMax = Math.max(currentMove, 4);
-    const xForPly = (p) => margin.l + ((p / 2 - 1) / (xMax - 1)) * plotW;
+    const xForPly = (p) => margin.l + ((p / 2 + shift - 1) / (xMax - 1)) * plotW;
     const yForValue = (v) => margin.t + (1 - v) * plotH;
 
     const svg = chartSvgEl('svg', {
@@ -674,21 +675,28 @@
       if (!moves.length) {
         body.appendChild(make('p', 'moves-empty', 'no moves yet. make a move on the board.'));
       } else {
-        for (let i = 0; i < moves.length; i += 2) {
-          const white = moves[i];
-          const black = moves[i + 1];
+        const blackFirst = moves[0].color === 'black';
+        const list = blackFirst ? [null].concat(moves) : moves;
+        const first = moves[0].move_number;
+        for (let i = 0; i < list.length; i += 2) {
+          const white = list[i];
+          const black = list[i + 1];
           const row = make('div', 'move-row');
-          row.appendChild(make('span', 'move-number', String(Math.floor(i / 2) + 1) + '.'));
-          const whiteButton = make('button', 'move-item', white.san);
-          whiteButton.type = 'button';
-          whiteButton.dataset.ply = String(white.ply);
-          whiteButton.setAttribute('aria-label', 'jump to white move ' + white.san + ', move ' + Math.floor(i / 2) + 1);
-          row.appendChild(whiteButton);
+          row.appendChild(make('span', 'move-number', String(i / 2 + first) + '.'));
+          if (white) {
+            const whiteButton = make('button', 'move-item', white.san);
+            whiteButton.type = 'button';
+            whiteButton.dataset.ply = String(white.ply);
+            whiteButton.setAttribute('aria-label', 'jump to white move ' + white.san + ', move ' + (i / 2 + first));
+            row.appendChild(whiteButton);
+          } else {
+            row.appendChild(make('span', 'move-item-placeholder', '…'));
+          }
           if (black) {
             const blackButton = make('button', 'move-item', black.san);
             blackButton.type = 'button';
             blackButton.dataset.ply = String(black.ply);
-            blackButton.setAttribute('aria-label', 'jump to black move ' + black.san + ', move ' + Math.floor(i / 2) + 1);
+            blackButton.setAttribute('aria-label', 'jump to black move ' + black.san + ', move ' + (i / 2 + first));
             row.appendChild(blackButton);
           } else {
             row.appendChild(make('span', 'move-item-placeholder'));
@@ -2016,6 +2024,19 @@
       modeLink.setAttribute('aria-label', 'open the classic static ui');
     }
   }
+
+  // Used by picture.js to show the position it has read.
+  window.ChessApp = {
+    show: function (data) {
+      app.lastSaveNote = '';
+      app.selected = null;
+      app.legalTargets = [];
+      app.lastMovesSignature = app.lastChartSignature = app.lastTopMovesSignature = app.lastOutcomeSignature = null;
+      commitState(data, { afterNew: true });
+    },
+    elo: function () { return app.state ? app.state.elo : { white: 1500, black: 1500 }; },
+    toast: showToast
+  };
 
   function init() {
     configureMode();

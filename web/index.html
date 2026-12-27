@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="vendor/chessboard.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="picture.css">
   <link rel="stylesheet" href="phone.css">
 </head>
 <body class="storybook-ui">
@@ -165,6 +166,7 @@
             <div class="control-grid">
               <button id="undo-btn-controls" class="button" type="button">undo</button>
               <button id="new-game-btn" class="button" type="button">new game</button>
+              <button id="picture-btn" class="button" type="button">read picture</button>
               <button id="save-game-btn" class="button" type="button">save game</button>
               <button id="export-pgn-btn" class="button" type="button">export pgn</button>
               <button id="flip-btn-controls" class="button" type="button">flip board</button>
@@ -267,6 +269,46 @@
     </div>
   </dialog>
 
+  <!-- Read a board from a picture -->
+  <dialog id="picture-dialog" class="dialog picture-dialog" aria-labelledby="picture-heading">
+    <div class="dialog-panel">
+      <div class="drawer-head">
+        <h2 id="picture-heading">read a board picture</h2>
+        <button id="picture-close" class="button icon-button" type="button" aria-label="close">×</button>
+      </div>
+      <p class="pencil">pick a screenshot of a chess board. the picture stays on this device.</p>
+      <div class="field"><label for="picture-file">screenshot</label><input id="picture-file" type="file" accept="image/*"></div>
+      <p id="picture-message" class="picture-message" role="status" aria-live="polite"></p>
+      <div id="picture-work" hidden>
+        <div class="picture-pair">
+          <div>
+            <canvas id="picture-canvas" aria-label="your picture. drag the two corners onto the board corners."></canvas>
+            <p class="small pencil">wrong frame? drag its two corners onto the board corners.</p>
+          </div>
+          <div>
+            <div id="picture-board" class="picture-board" role="group" aria-label="the board that was read"></div>
+            <div id="picture-palette" class="picture-palette" role="group" aria-label="pieces"></div>
+            <p class="small pencil">wrong piece? choose the right one, then tap the square.</p>
+          </div>
+        </div>
+        <div id="picture-count" class="picture-count" aria-live="polite"></div>
+        <div class="dialog-grid">
+          <div class="field"><label for="picture-side">bottom of the picture</label>
+            <select id="picture-side"><option value="white">white</option><option value="black">black</option></select></div>
+          <div class="field"><label for="picture-turn">whose turn is it?</label>
+            <select id="picture-turn"><option value="white">white</option><option value="black">black</option></select></div>
+          <div class="field"><label for="picture-white-elo">white elo</label><input id="picture-white-elo" type="number" min="400" max="3000" step="10" inputmode="numeric"></div>
+          <div class="field"><label for="picture-black-elo">black elo</label><input id="picture-black-elo" type="number" min="400" max="3000" step="10" inputmode="numeric"></div>
+          <div class="field picture-wide"><label for="picture-last">last move (makes the guess better)</label>
+            <select id="picture-last"></select></div>
+        </div>
+        <div class="dialog-actions">
+          <button id="picture-start" class="button primary-button" type="button">analyse</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Help dialog -->
   <dialog id="help-dialog" class="dialog" aria-labelledby="help-heading">
     <div class="dialog-panel help-panel">
@@ -332,7 +374,10 @@
   <script src="vendor/jquery.min.js"></script>
   <script src="vendor/chessboard.js"></script>
   <script src="vendor/chess.js"></script>
+  <script src="engine/position.js"></script>
+  <script src="engine/boardfinder.js"></script>
   <script src="engine/backend.js"></script>
   <script src="app.js"></script>
+  <script src="picture.js"></script>
 </body>
 </html>

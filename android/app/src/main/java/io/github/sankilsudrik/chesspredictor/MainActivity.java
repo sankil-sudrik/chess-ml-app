@@ -157,9 +157,11 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (picked != null) picked.onReceiveValue(null);
             picked = callback;
-            // Android has no type for .pt files, so all files are shown. The page checks the choice.
+            // Android has no type for .pt files, so all files are shown for them. The page checks the choice.
+            String[] accept = params.getAcceptTypes();
+            boolean image = accept.length > 0 && accept[0].startsWith("image/");
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(image ? "image/*" : "*/*");
             try {
                 startActivityForResult(intent, PICK_FILE);
                 return true;

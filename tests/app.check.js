@@ -184,6 +184,36 @@ async function use(context, page, url, options) {
   }
   assert.deepEqual(await page.locator('.move-item').allInnerTexts(), ['e4', 'd5', 'exd5']);
 
+  // reading a screenshot of this app: Black has just played Nf6
+  await press('#new-game-btn');
+  await press('#new-game-start');
+  await page.waitForFunction(() => document.querySelectorAll('.move-item').length === 0);
+  for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'c6d4', 'f3e5', 'd4c2', 'd1c2', 'g8f6']) await move(m);
+  await page.waitForTimeout(2500); // the piece and its label must have settled
+  const shot = await page.screenshot({ fullPage: true });
+  await press('#new-game-btn');
+  await press('#new-game-start');
+  await press('#picture-btn');
+  await page.setInputFiles('#picture-file', { name: 'shot.png', mimeType: 'image/png', buffer: shot });
+  await page.waitForFunction(() => /board found/.test(document.getElementById('picture-message').textContent));
+  const count = await text('#picture-count');
+  assert.match(count, /white: 15 on the board, 1 dead/);
+  assert.match(count, /black: 14 on the board, 2 dead/);
+  await page.selectOption('#picture-last', 'g8f6');
+  await press('.picture-palette [data-piece="."]'); // taking the king away must stop the analysis, putting it back allows it
+  await press('.picture-board [data-at="60"]');
+  assert.match(await text('#picture-count'), /white has 0 kings/);
+  assert.equal(await page.locator('#picture-start').isDisabled(), true);
+  await press('.picture-palette [data-piece="K"]');
+  await press('.picture-board [data-at="60"]');
+  await page.selectOption('#picture-last', 'g8f6');
+  await press('#picture-start');
+  await page.waitForSelector('.top-move-row');
+  assert.equal(await page.evaluate(async () => (await window.ChessBackend.request('/api/state')).game.fen.split(' ').slice(0, 3).join(' ')),
+    'r1bqkb1r/pppp1ppp/5n2/4N3/2B1P3/8/PPQP1PPP/RNB1K2R w KQkq');
+  await press('.top-move-row');
+  await page.waitForFunction(() => document.querySelectorAll('.move-item').length === 1);
+
   await page.goto(url + '?ui=classic');
   await page.waitForFunction(() => document.getElementById('active-model-label').textContent === 'active: EloSight');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -85,6 +85,8 @@
     names: { white: 'White', black: 'Black' },
     elo: { white: 1500, black: 1500 },
     date: today(),
+    startFen: START_FEN,
+    before: [], // positions assumed before the start; only for a board read from a picture
     chess: new Chess(),
     moves: [],
     positions: []
@@ -118,15 +120,17 @@
     game.positions.pop();
     return game.moves.pop();
   }
-  function resetBoard() {
-    game.chess = new Chess();
+  function resetBoard(startFen, before) {
+    game.startFen = startFen || START_FEN;
+    game.before = before || [];
+    game.chess = new Chess(game.startFen);
     game.moves = [];
     game.positions = [describe(game.chess)];
     game.date = today();
   }
   function saveCurrent() {
     writeStored(GAME_KEY, JSON.stringify({
-      version: 1, start_fen: START_FEN, players: game.names, elo: game.elo, date: game.date,
+      version: 1, start_fen: game.startFen, before: game.before, players: game.names, elo: game.elo, date: game.date,
       moves: game.moves.map((m) => ({ uci: m.uci, san: m.san }))
     }));
   }
@@ -137,6 +141,7 @@
       const data = JSON.parse(saved);
       game.names = { white: cleanName(data.players.white, 'White'), black: cleanName(data.players.black, 'Black') };
       game.elo = { white: checkElo(data.elo.white, 'saved elo'), black: checkElo(data.elo.black, 'saved elo') };
+      if (data.start_fen && data.start_fen !== START_FEN) resetBoard(data.start_fen, data.before);
       data.moves.forEach((m) => push(m.uci));
       game.date = data.date || game.date;
     } catch (_err) {
@@ -162,8 +167,13 @@
       tag('White', game.names.white), tag('Black', game.names.black), tag('Result', result),
       tag('WhiteElo', game.elo.white), tag('BlackElo', game.elo.black)
     ];
+    if (game.startFen !== START_FEN) head.push(tag('SetUp', '1'), tag('FEN', game.startFen));
     const words = [];
-    game.moves.forEach((m) => { if (m.color === 'white') words.push(m.move_number + '.'); words.push(m.san); });
+    game.moves.forEach((m, i) => {
+      if (m.color === 'white') words.push(m.move_number + '.');
+      else if (i === 0) words.push(m.move_number + '...');
+      words.push(m.san);
+    });
     words.push(result);
     const lines = [''];
     words.forEach((word) => {
@@ -311,8 +321,12 @@
   let wanted = [];          // jobs for what is on screen, most useful first
   let running = false;
 
+  // The first move with a prediction: at once for a picture, else after 8 moves.
+  function firstPly() { return game.before.length ? 0 : WINDOW_LEN; }
+
   function job(ply) {
-    const fens = game.positions.slice(ply - WINDOW_LEN + 1, ply + 1).map((p) => p.fen);
+    const end = game.before.length + ply + 1;
+    const fens = game.before.concat(game.positions.map((p) => p.fen)).slice(end - WINDOW_LEN, end);
     const boards = fens.map((f) => f.split(' ').slice(0, 4).join(' '));
     return {
       key: [activeId, game.elo.white, game.elo.black].concat(boards).join('|'),
@@ -352,7 +366,7 @@
     const position = game.positions[ply];
     const last = ply ? game.moves[ply - 1] : null;
     return {
-      fen: position.fen, start_fen: START_FEN, turn: turnAt(ply), ply: ply, live_ply: game.moves.length,
+      fen: position.fen, start_fen: game.startFen, from_picture: game.before.length > 0, turn: turnAt(ply), ply: ply, live_ply: game.moves.length,
       viewing_history: ply < game.moves.length, move_number: moveNumberAt(ply),
       last_move: last ? { uci: last.uci, san: last.san, from: last.from, to: last.to } : null,
       moves: game.moves.map((m) => Object.assign({}, m)), check: position.check,
@@ -367,7 +381,7 @@
     const ply = requested === undefined || requested === null ? live : checkPly(requested);
     const model = activeId ? { model_id: activeId, name: models.get(activeId).manifest.name } : null;
     const prediction = {
-      history: Math.min(ply, WINDOW_LEN), required: WINDOW_LEN, model_id: model && model.model_id,
+      history: ply < firstPly() ? ply : WINDOW_LEN, required: WINDOW_LEN, model_id: model && model.model_id,
       model_name: model && model.name, outcome: null, top_moves: [], message: ''
     };
     const points = [];
@@ -376,12 +390,12 @@
 
     if (!model) {
       prediction.status = 'no_model';
-    } else if (ply < WINDOW_LEN) {
+    } else if (ply < firstPly()) {
       prediction.status = 'collecting';
       prediction.message = 'collecting history ' + ply + '/' + WINDOW_LEN;
     } else {
       const jobs = [];
-      for (let p = WINDOW_LEN; p <= ply; p += 1) jobs.push(job(p));
+      for (let p = firstPly(); p <= ply; p += 1) jobs.push(job(p));
       const current = jobs[jobs.length - 1];
       const done = cache.get(current.key);
       if (done) Object.assign(prediction, { status: 'ready', outcome: done.outcome, top_moves: done.top_moves });
@@ -389,7 +403,7 @@
       else prediction.status = 'pending';
       const open = [];
       jobs.forEach((j, i) => {
-        const p = WINDOW_LEN + i;
+        const p = firstPly() + i;
         if (cache.has(j.key)) points.push({ ply: p, move_number: Math.ceil(p / 2), outcome: cache.get(j.key).outcome });
         else if (errors.has(j.key)) failed = true;
         else open.push(j);
@@ -399,7 +413,7 @@
       runWanted();
     }
 
-    const status = !model ? 'no_model' : ply < WINDOW_LEN ? 'collecting' : failed ? 'error' : pending ? 'pending' : 'ready';
+    const status = !model ? 'no_model' : ply < firstPly() ? 'collecting' : failed ? 'error' : pending ? 'pending' : 'ready';
     const color = turnAt(ply);
     const player = (c) => ({ name: game.names[c], elo: game.elo[c], type: 'human', is_human: true });
     return {
@@ -450,10 +464,10 @@
     const model = activeId ? { model_id: activeId, name: models.get(activeId).manifest.name } : null;
     const data = {
       version: 1, timestamp: at, saved_at: new Date().toISOString(), date: game.date, players: Object.assign({}, game.names),
-      elo: Object.assign({}, game.elo), start_fen: START_FEN, result: position.result, status_line: position.line,
+      elo: Object.assign({}, game.elo), start_fen: game.startFen, result: position.result, status_line: position.line,
       pgn_file: at + '.pgn', json_file: at + '.json', prediction_model: model
     };
-    const jobs = game.moves.map((m) => (model && m.ply >= WINDOW_LEN ? job(m.ply) : null));
+    const jobs = game.moves.map((m) => (model && m.ply >= firstPly() ? job(m.ply) : null));
     const moves = game.moves.map((m) => Object.assign({}, m, { fen: game.positions[m.ply].fen }));
     for (let i = 0; i < moves.length; i += 1) {
       if (!model) moves[i].predictions = { status: 'no_model', model_id: null };
@@ -493,6 +507,15 @@
       return Object.assign(getState(), { undone: undone });
     },
     'POST /api/new': (body) => { applySettings(body); resetBoard(); saveCurrent(); return getState(); },
+    'POST /api/position': (body) => {
+      const found = window.ChessPosition.build(body);
+      if (found.problems.length) throw new ApiError(422, found.problems[0]);
+      applySettings(body);
+      // The model reads 8 boards. A picture shows one, or two when the last move is known.
+      resetBoard(found.fen, new Array(WINDOW_LEN - 1).fill(found.previous || found.fen));
+      saveCurrent();
+      return getState();
+    },
     'POST /api/settings': (body) => {
       if (body.ply !== undefined && body.ply !== null) checkPly(body.ply);
       applySettings(body);
@@ -601,5 +624,5 @@
     return modelInfo(id);
   }
 
-  window.ChessBackend = { request: request, addModel: addModel, saveSettingsNow: saveSettingsNow };
+  window.ChessBackend = { request: request, addModel: addModel, readBoard: (image, box) => ask('read', { image: image, box: box }), saveSettingsNow: saveSettingsNow };
 })();

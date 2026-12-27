@@ -1,6 +1,6 @@
 /* Runs the model away from the screen thread, so the board never freezes. */
-/* global importScripts, readCheckpoint, ChessEngine */
-importScripts('checkpoint.js', 'engine.js');
+/* global importScripts, readCheckpoint, ChessEngine, createBoardReader */
+importScripts('checkpoint.js', 'engine.js', 'boardreader.js');
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const wasm = fetch('kernels.wasm').then(async (r) => WebAssembly.compile(await r.arrayBuffer()));
@@ -10,7 +10,16 @@ async function build(checkpoint, config) {
   return ChessEngine.createModel(readCheckpoint(checkpoint), config, await wasm);
 }
 
+let reader = null; // loaded the first time a picture is read
+
 const actions = {
+  async read({ image, box }) {
+    if (!reader) {
+      reader = fetch('board-reader.pt').then(async (r) => createBoardReader(readCheckpoint(await r.arrayBuffer()), await wasm));
+      reader.catch(() => { reader = null; });
+    }
+    return (await reader).read(image, box);
+  },
   async load({ model, checkpoint, config }) {
     models.set(model, await build(checkpoint, config));
     return true;

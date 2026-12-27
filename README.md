@@ -29,12 +29,33 @@ Each model is a folder in [`web/models`](web/models) with its `checkpoint.pt`, `
 
 The first model's `metrics.json` is unchanged from training. Its `move_top1/3/5_accuracy` values are correct moves per batch, not percentages, so the app shows the corrected 10.84%, stored in `manifest.json`.
 
+## Read a board from a screenshot
+
+**Read picture** takes a screenshot of a chess board from another app or website (on a computer you can also paste it):
+
+1. It finds the board and names the piece on every square. Squares it is not sure about are marked.
+2. It counts the pieces on the board and lists the dead ones. An impossible board is refused. Tap a square to correct it.
+3. You say whose turn it is, both ratings and, if you know it, the last move. The last move makes the guess better.
+4. The model shows its winning chances and top moves at once.
+
+Everything happens on the device. It is made for flat boards in screenshots, not for photos of a real board.
+
+The piece names come from a small network (0.7 MB) trained by `tools/train-board-reader.py` on drawn squares in 22 piece styles from open packages. Tested on whole drawn screenshots:
+
+| Piece style | Squares right |
+| --- | --- |
+| 10 of the 22 styles it was trained on | 100% (120 boards) |
+| 4 styles hidden from training | 100%, 99.8%, 95.7% and 92.4% (25 boards each) |
+
+With an unusual piece style, compare the board before you go on.
+
 ## How it works
 
 The first version of this app packed Python and PyTorch and was 523 MB. Now the network runs in the page itself:
 
 - `web/engine/checkpoint.js` reads PyTorch `.pt` files directly, without running anything inside them.
 - `web/engine/engine.js` and `kernels/kernels.c` (4 KB of WebAssembly) do the maths, in a background thread.
+- `web/engine/boardfinder.js`, `boardreader.js` and `position.js` read a board from a screenshot.
 - `web/engine/backend.js` holds the game, the models and the saved data.
 - `windows/` (Tauri) and `android/` (plain Java) are thin windows around the same `web/` folder.
 

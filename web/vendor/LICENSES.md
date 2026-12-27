@@ -64,3 +64,7 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Board reader
+
+`engine/board-reader.pt` was trained for this app on pictures drawn with the pieces of these packages (none of their files are included): @alepot55/chessboardjs (ISC), @kolkrabbi/kol-chess, @mirasen/chessboard, chessboard-element, chessiro-canvas, dawikk-chessboard, cm-chessboard (MIT), kokopu-react (LGPL-3.0-or-later), and the DejaVu Sans and FreeSerif fonts.

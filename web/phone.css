@@ -43,8 +43,8 @@ html { overflow-anchor: none; }
   .board-controls { margin-top: 0; }
 
   .right-col .card { padding: 0.7rem 0.9rem; }
-  .control-grid { flex-wrap: nowrap; gap: 0.5rem; }
-  .control-grid .button { flex: 1; padding: 0.4rem; white-space: nowrap; }
+  .control-grid { gap: 0.5rem; }
+  .control-grid .button { flex: 1 1 40%; padding: 0.4rem; white-space: nowrap; }
   .save-note { min-height: 0; }
   #undo-btn-controls, #flip-btn-controls { display: none; }
   .outcome-body { min-height: 6.4rem; }
